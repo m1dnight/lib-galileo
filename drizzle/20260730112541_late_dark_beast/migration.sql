@@ -1,0 +1,1 @@
+CREATE INDEX `songs_beets_album_id` ON `songs` (`beets_album_id`);

@@ -1,0 +1,1 @@
+ALTER TABLE `songs` ADD `length_seconds` real;
