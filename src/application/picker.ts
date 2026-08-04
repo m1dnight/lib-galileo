@@ -3,13 +3,17 @@ import type { SimilarAlbum } from "./recommend-albums";
 
 /**
  * What a picker may know beyond the ranked list itself. The picker should know
- * which albums you already liked, and which you already disliked.
+ * which albums you already liked, disliked, played, and skipped.
  */
 export interface PickContext {
   /** The liked albums, resolved to their metadata. */
   liked: Album[];
   /** The disliked albums, resolved to their metadata. */
   disliked: Album[];
+  /** The played albums, resolved to their metadata. */
+  played: Album[];
+  /** The skipped albums, resolved to their metadata. */
+  skipped: Album[];
 }
 
 /**
@@ -49,6 +53,32 @@ export function artistNovelty(bonus: number): Picker {
     const boosted = ({ album, similarity }: SimilarAlbum) => {
       const isKnownArtist = knownArtists.has(album.artist.toLowerCase());
       return similarity + (isKnownArtist ? 0 : bonus);
+    };
+
+    return ranked
+      .map((entry) => ({ ...entry, similarity: boosted(entry) }))
+      .toSorted((a, b) => b.similarity - a.similarity);
+  };
+}
+
+/**
+ * A bonus for artists that occur least in the listening history. Played and
+ * skipped albums both count as exposure; unseen artists receive the full
+ * bonus, while increasingly common artists receive a diminishing one.
+ */
+export function artistRarity(bonus: number): Picker {
+  return (ranked: readonly SimilarAlbum[], { played, skipped }: PickContext): SimilarAlbum[] => {
+    const counts = new Map<string, number>();
+
+    for (const album of [...played, ...skipped]) {
+      const artist = album.artist.toLowerCase();
+      counts.set(artist, (counts.get(artist) ?? 0) + 1);
+    }
+
+    const boosted = ({ album, similarity }: SimilarAlbum) => {
+      const occurrences = counts.get(album.artist.toLowerCase()) ?? 0;
+      const boost = 1 / (1 + Math.log1p(occurrences));
+      return similarity + boost * bonus;
     };
 
     return ranked

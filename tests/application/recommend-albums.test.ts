@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { artistNovelty } from "../../src/application/picker";
+import { artistNovelty, type PickContext, type Picker } from "../../src/application/picker";
 import { rankBy, recommendAlbums } from "../../src/application/recommend-albums";
 import { rocchioScorer, type TasteScorerFactory } from "../../src/domain/taste";
 import { cosineSimilarity } from "../../src/domain/vector";
@@ -106,8 +106,7 @@ describe("recommendAlbums", () => {
     // gamma-1 veto too, but the gap to More Rock should widen.
     const lenient = await recommendAlbums(db, "clap", { liked: [1], disliked: [2], gamma: 0 });
     const strict = await recommendAlbums(db, "clap", { liked: [1], disliked: [2], gamma: 1 });
-    const fusionScore = (results: typeof lenient) =>
-      results.find(({ album }) => album.title === "Fusion")!.similarity;
+    const fusionScore = (results: typeof lenient) => results.find(({ album }) => album.title === "Fusion")!.similarity;
     expect(fusionScore(strict)).toBeLessThan(fusionScore(lenient));
   });
 
@@ -130,6 +129,27 @@ describe("recommendAlbums", () => {
     // and limit 1 proves the picker ran before the cut, not after.
     expect(discovering).toHaveLength(1);
     expect(discovering[0].album.title).toBe("More Rock");
+  });
+
+  it("passes played and skipped albums to the picker without changing the recommendations", async () => {
+    const db = await ratedSidecar();
+    let receivedContext: PickContext | undefined;
+    const picker: Picker = (ranked, context) => {
+      receivedContext = context;
+      return [...ranked];
+    };
+
+    const result = await recommendAlbums(db, "clap", {
+      liked: [1],
+      disliked: [2],
+      played: [3],
+      skipped: [4],
+      picker,
+    });
+
+    expect(receivedContext?.played.map(({ beetsId }) => beetsId)).toEqual([3]);
+    expect(receivedContext?.skipped.map(({ beetsId }) => beetsId)).toEqual([4]);
+    expect(result.map(({ album }) => album.beetsId)).toEqual([3, 5, 4]);
   });
 
   it("ranks with a caller-supplied scorer instead of the default", async () => {

@@ -31,6 +31,10 @@ export interface RecommendAlbumsOptions {
     liked: readonly number[];
     /** Albums (beetsIds) the taste vector is pushed away from. */
     disliked?: readonly number[];
+    /** Played albums (beetsIds), made available to the picker as context. */
+    played?: readonly number[];
+    /** Skipped albums (beetsIds), made available to the picker as context. */
+    skipped?: readonly number[];
     /**
      * How loudly a dislike vetoes, 0 (ignored) to 1 (as loud as a like).
      * Passed to the scorer; see preferenceVector for why the default is 0.5.
@@ -64,4 +68,4 @@ export interface RecommendAlbumsOptions {
  * throws, so a typo in an id fails loudly instead of silently weakening
  * the taste.
  */
-export declare function recommendAlbums(db: SidecarDatabase, model: EmbeddingModel, { liked, disliked, gamma, scorer, picker, limit }: RecommendAlbumsOptions): Promise<SimilarAlbum[]>;
+export declare function recommendAlbums(db: SidecarDatabase, model: EmbeddingModel, { liked, disliked, played, skipped, gamma, scorer, picker, limit, }: RecommendAlbumsOptions): Promise<SimilarAlbum[]>;

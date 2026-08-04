@@ -5,7 +5,7 @@ export type { LibraryStats } from "./application/library-stats";
 export { rankBy, recommendAlbums } from "./application/recommend-albums";
 export { searchAlbums } from "./application/search-albums";
 export { love, recordPlay, unlove } from "./application/listening";
-export { artistNovelty, composePickers, genreNovelty } from "./application/picker";
+export { artistNovelty, artistRarity, composePickers, genreNovelty } from "./application/picker";
 export type { PickContext, Picker } from "./application/picker";
 export type { RankByOptions, RecommendAlbumsOptions, SimilarAlbum } from "./application/recommend-albums";
 export { pickSamples } from "./domain/chunks";

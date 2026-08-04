@@ -434,7 +434,16 @@ function rankBy(albums, score, { exclude = [], limit = Infinity } = {}) {
     similarity: score(embedding)
   })).toSorted((a, b) => b.similarity - a.similarity).slice(0, limit);
 }
-async function recommendAlbums(db, model, { liked, disliked = [], gamma, scorer = rocchioScorer, picker, limit = 10 }) {
+async function recommendAlbums(db, model, {
+  liked,
+  disliked = [],
+  played = [],
+  skipped = [],
+  gamma,
+  scorer = rocchioScorer,
+  picker,
+  limit = 10
+}) {
   const albums = await listAlbumsWithEmbedding(db, model);
   const albumFor = (beetsId) => {
     const album = albums.find((candidate) => candidate.beetsId === beetsId);
@@ -445,13 +454,20 @@ async function recommendAlbums(db, model, { liked, disliked = [], gamma, scorer 
   };
   const likedAlbums = liked.map(albumFor);
   const dislikedAlbums = disliked.map(albumFor);
+  const playedAlbums = played.map(albumFor);
+  const skippedAlbums = skipped.map(albumFor);
   const score = scorer(
     likedAlbums.map((album) => album.embedding),
     dislikedAlbums.map((album) => album.embedding),
     gamma
   );
   const ranked = rankBy(albums, score, { exclude: [...liked, ...disliked] });
-  const picked = picker ? picker(ranked, { liked: likedAlbums, disliked: dislikedAlbums }) : ranked;
+  const picked = picker ? picker(ranked, {
+    liked: likedAlbums,
+    disliked: dislikedAlbums,
+    played: playedAlbums,
+    skipped: skippedAlbums
+  }) : ranked;
   return picked.slice(0, limit);
 }
 
@@ -498,6 +514,21 @@ function artistNovelty(bonus) {
     const boosted = ({ album, similarity }) => {
       const isKnownArtist = knownArtists.has(album.artist.toLowerCase());
       return similarity + (isKnownArtist ? 0 : bonus);
+    };
+    return ranked.map((entry) => ({ ...entry, similarity: boosted(entry) })).toSorted((a, b) => b.similarity - a.similarity);
+  };
+}
+function artistRarity(bonus) {
+  return (ranked, { played, skipped }) => {
+    const counts = /* @__PURE__ */ new Map();
+    for (const album of [...played, ...skipped]) {
+      const artist = album.artist.toLowerCase();
+      counts.set(artist, (counts.get(artist) ?? 0) + 1);
+    }
+    const boosted = ({ album, similarity }) => {
+      const occurrences = counts.get(album.artist.toLowerCase()) ?? 0;
+      const boost = 1 / (1 + Math.log1p(occurrences));
+      return similarity + boost * bonus;
     };
     return ranked.map((entry) => ({ ...entry, similarity: boosted(entry) })).toSorted((a, b) => b.similarity - a.similarity);
   };
@@ -952,6 +983,7 @@ export {
   addSongEmbedding,
   addSongs,
   artistNovelty,
+  artistRarity,
   centroidNorm,
   chunkedEmbedder,
   composePickers,

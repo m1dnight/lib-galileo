@@ -2,13 +2,17 @@ import type { Album } from "../infrastructure/sidecar/schema";
 import type { SimilarAlbum } from "./recommend-albums";
 /**
  * What a picker may know beyond the ranked list itself. The picker should know
- * which albums you already liked, and which you already disliked.
+ * which albums you already liked, disliked, played, and skipped.
  */
 export interface PickContext {
     /** The liked albums, resolved to their metadata. */
     liked: Album[];
     /** The disliked albums, resolved to their metadata. */
     disliked: Album[];
+    /** The played albums, resolved to their metadata. */
+    played: Album[];
+    /** The skipped albums, resolved to their metadata. */
+    skipped: Album[];
 }
 /**
  * A selection rule over a ranked recommendation list: metadata-aware
@@ -36,6 +40,12 @@ export declare function composePickers(...pickers: Picker[]): Picker;
  * list yet. This means that new artists will surface much faster.
  */
 export declare function artistNovelty(bonus: number): Picker;
+/**
+ * A bonus for artists that occur least in the listening history. Played and
+ * skipped albums both count as exposure; unseen artists receive the full
+ * bonus, while increasingly common artists receive a diminishing one.
+ */
+export declare function artistRarity(bonus: number): Picker;
 /**
  * A bonus for albums that occur least in the liked albums.
  */

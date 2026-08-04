@@ -53,6 +53,10 @@ export interface RecommendAlbumsOptions {
   liked: readonly number[];
   /** Albums (beetsIds) the taste vector is pushed away from. */
   disliked?: readonly number[];
+  /** Played albums (beetsIds), made available to the picker as context. */
+  played?: readonly number[];
+  /** Skipped albums (beetsIds), made available to the picker as context. */
+  skipped?: readonly number[];
   /**
    * How loudly a dislike vetoes, 0 (ignored) to 1 (as loud as a like).
    * Passed to the scorer; see preferenceVector for why the default is 0.5.
@@ -90,7 +94,16 @@ export interface RecommendAlbumsOptions {
 export async function recommendAlbums(
   db: SidecarDatabase,
   model: EmbeddingModel,
-  { liked, disliked = [], gamma, scorer = rocchioScorer, picker, limit = 10 }: RecommendAlbumsOptions,
+  {
+    liked,
+    disliked = [],
+    played = [],
+    skipped = [],
+    gamma,
+    scorer = rocchioScorer,
+    picker,
+    limit = 10,
+  }: RecommendAlbumsOptions,
 ): Promise<SimilarAlbum[]> {
   // Fetch all the albums and their embeddings from the database.
   const albums = await listAlbumsWithEmbedding(db, model);
@@ -105,6 +118,8 @@ export async function recommendAlbums(
   };
   const likedAlbums = liked.map(albumFor);
   const dislikedAlbums = disliked.map(albumFor);
+  const playedAlbums = played.map(albumFor);
+  const skippedAlbums = skipped.map(albumFor);
 
   // Build the scorer from the liked and disliked embeddings.
   const score = scorer(
@@ -117,6 +132,13 @@ export async function recommendAlbums(
   // let the picker apply its selection rules to the full ranking, and
   // only then cut to the requested size.
   const ranked = rankBy(albums, score, { exclude: [...liked, ...disliked] });
-  const picked = picker ? picker(ranked, { liked: likedAlbums, disliked: dislikedAlbums }) : ranked;
+  const picked = picker
+    ? picker(ranked, {
+        liked: likedAlbums,
+        disliked: dislikedAlbums,
+        played: playedAlbums,
+        skipped: skippedAlbums,
+      })
+    : ranked;
   return picked.slice(0, limit);
 }
